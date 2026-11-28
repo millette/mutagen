@@ -334,3 +334,27 @@ class TAIFFFile(TestCase):
             iff_file[u'TST2'].data_size)
         self.failUnlessEqual(new_iff_file[u'TST2'].data_offset,
             iff_file[u'TST2'].data_offset)
+
+
+class TAIFFTruncated(TestCase):
+    """A container cut short must not be written to."""
+
+    def test_save_refuses_a_truncated_file(self):
+        import mutagen
+        from mutagen.id3 import TIT2
+        filename = get_temp_copy(
+            os.path.join(DATA_DIR, "8k-1ch-1s-silence.aif"))
+        try:
+            with open(filename, "r+b") as h:
+                h.truncate(os.path.getsize(filename) // 2)
+            with open(filename, "rb") as h:
+                before = h.read()
+            aiff = AIFF(filename)
+            if aiff.tags is None:
+                aiff.add_tags()
+            aiff["TIT2"] = TIT2(encoding=3, text=["x"])
+            self.assertRaises(mutagen.MutagenError, aiff.save)
+            with open(filename, "rb") as h:
+                self.assertEqual(h.read(), before)
+        finally:
+            os.remove(filename)

@@ -123,6 +123,7 @@ class _WaveID3(ID3):
 
         fileobj = filething.fileobj
         wave_file = _WaveFile(fileobj)
+        wave_file.check_not_truncated(fileobj)
 
         if u'id3' not in wave_file:
             wave_file.insert_chunk(u'id3')
