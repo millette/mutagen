@@ -414,6 +414,21 @@ class AAC(FileType):
         s = endswith(filename, ".aac") or endswith(filename, ".adts") or \
             endswith(filename, ".adif")
         s += b"ADIF" in header
+        # An ADTS stream behind an ID3v2 tag: "ID3" alone scores 2 for MP3,
+        # which then opened the file and failed to sync to an MPEG frame.
+        # ADTS frames have layer bits 00, which no MPEG audio frame has, so
+        # a sync word right after the tag settles it.
+        if header.startswith(b"ID3") and len(header) >= 10:
+            try:
+                offset = BitPaddedInt(header[6:10]) + 10
+                if header[5] & 0x10:  # footer
+                    offset += 10
+                fileobj.seek(offset, 0)
+                sync = fileobj.read(2)
+            except (EnvironmentError, ValueError):
+                sync = b""
+            if len(sync) == 2 and sync[0] == 0xFF and sync[1] & 0xF6 == 0xF0:
+                s += 3
         return s
 
 
