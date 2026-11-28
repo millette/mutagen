@@ -39,6 +39,20 @@ class TADTS(TestCase):
         self.failUnlessAlmostEqual(self.aac.info.length, 3.70, 2)
         self.failUnlessAlmostEqual(self.aac_id3.info.length, 3.70, 2)
 
+    def test_file_opens_adts_behind_id3(self):
+        # mutagen.File() took a tagged ADTS file for an MP3 ("ID3" alone
+        # scores 2 there) and then failed to sync to an MPEG frame.
+        import mutagen
+        self.assertTrue(isinstance(mutagen.File(self.filename), AAC))
+        self.assertTrue(isinstance(mutagen.File(
+            os.path.join(DATA_DIR, "empty.aac")), AAC))
+
+    def test_file_keeps_mp3_behind_id3(self):
+        import mutagen
+        from mutagen.mp3 import MP3
+        self.assertTrue(isinstance(mutagen.File(
+            os.path.join(DATA_DIR, "silence-44-s.mp3")), MP3))
+
     def test_not_my_file(self):
         self.failUnlessRaises(
             AACError, AAC,
