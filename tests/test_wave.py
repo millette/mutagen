@@ -244,3 +244,44 @@ class TWave(TestCase):
         id3.add(TORY(encoding=major, text="2011"))
         id3.add(TYER(encoding=major, text="2011"))
         id3.add(TDAT(encoding=major, text="2709"))
+
+
+class TWaveTruncated(TestCase):
+    """A container cut short must not be written to: the ID3 chunk would
+    land past the data that is there, where no reader finds it."""
+
+    def _truncated(self, name):
+        filename = get_temp_copy(os.path.join(DATA_DIR, name))
+        size = os.path.getsize(filename)
+        with open(filename, "r+b") as h:
+            h.truncate(size // 2)
+        return filename
+
+    def test_save_refuses_a_truncated_file(self):
+        for name in ["silence-2s-PCM-44100-16-ID3v23.wav",
+                     "silence-2s-PCM-16000-08-notags.wav"]:
+            filename = self._truncated(name)
+            try:
+                with open(filename, "rb") as h:
+                    before = h.read()
+                wav = WAVE(filename)
+                if wav.tags is None:
+                    wav.add_tags()
+                wav["TIT2"] = mutagen.id3.TIT2(encoding=3, text=["x"])
+                self.assertRaises(mutagen.MutagenError, wav.save)
+                with open(filename, "rb") as h:
+                    self.assertEqual(h.read(), before)
+            finally:
+                os.remove(filename)
+
+    def test_save_still_writes_a_whole_file(self):
+        filename = get_temp_copy(os.path.join(
+            DATA_DIR, "silence-2s-PCM-16000-08-notags.wav"))
+        try:
+            wav = WAVE(filename)
+            wav.add_tags()
+            wav["TIT2"] = mutagen.id3.TIT2(encoding=3, text=["x"])
+            wav.save()
+            self.assertEqual(WAVE(filename)["TIT2"].text, ["x"])
+        finally:
+            os.remove(filename)

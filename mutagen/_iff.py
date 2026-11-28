@@ -345,6 +345,20 @@ class IffFile:
         """Remove a chunk from the IFF file"""
         del self.root[id_]
 
+    def check_not_truncated(self, fileobj):
+        """Raise error when the container claims more bytes than the file
+        holds: the file was cut short, and a chunk added at the container's
+        claimed end would land past the data that is there, where no reader
+        finds it."""
+
+        claimed = self.root.offset + self.root.HEADER_SIZE + \
+            self.root.data_size
+        fileobj.seek(0, 2)
+        actual = fileobj.tell()
+        if claimed > actual:
+            raise error("File is truncated: container claims %d bytes, "
+                        "file has %d" % (claimed, actual))
+
     def insert_chunk(self, id_, data=None):
         """Insert a new chunk at the end of the IFF file"""
         return self.root.insert_chunk(id_, data)
@@ -370,6 +384,8 @@ class IffID3(ID3):
         fileobj = filething.fileobj
 
         iff_file = self._load_file(fileobj)
+
+        iff_file.check_not_truncated(fileobj)
 
         if 'ID3' not in iff_file:
             iff_file.insert_chunk('ID3')
